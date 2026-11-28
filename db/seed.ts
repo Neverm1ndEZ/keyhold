@@ -101,7 +101,15 @@ const IMAGES = [
 // ~20 unique sources instead of one per listing.
 const imgs = (n: number) => picks(IMAGES, n)
 
-const CITIES = [
+type City = {
+  city: string
+  state: string
+  pin: string
+  depositMonths: number
+  localities: string[]
+}
+
+const CITIES: City[] = [
   {
     city: 'Bengaluru',
     state: 'Karnataka',
@@ -130,7 +138,7 @@ const CITIES = [
     depositMonths: 2,
     localities: ['DLF Phase 3', 'Sector 56', 'Golf Course Road', 'Sohna Road', 'Sector 49'],
   },
-] as const
+]
 
 const FIRST = ['Aarav','Vivaan','Aditya','Rohan','Karan','Ishaan','Arjun','Kabir','Nikhil','Siddharth','Ananya','Diya','Meera','Priya','Kavya','Sneha','Riya','Neha','Pooja','Shreya','Rahul','Varun','Manish','Deepak','Sanjay','Anita','Rekha','Lakshmi','Divya','Tanvi']
 const LAST = ['Sharma','Verma','Reddy','Nair','Iyer','Gupta','Mehta','Shah','Rao','Kulkarni','Desai','Joshi','Patel','Singh','Chopra','Bose','Banerjee','Pillai','Kapoor','Malhotra']
@@ -155,7 +163,7 @@ const name = () => ({ first: pick(FIRST), last: pick(LAST) })
 const email = (f: string, l: string, i: number) =>
   `${f.toLowerCase()}.${l.toLowerCase()}${i}@example.in`
 const phone = () => `+91 ${int(70, 99)}${int(10000000, 99999999)}`.slice(0, 17)
-const pincode = (c: (typeof CITIES)[number]) => `${c.pin}${int(10, 99)}`
+const pincode = (c: City) => `${c.pin}${int(10, 99)}`
 
 /** A valid 12-digit Aadhaar: random payload plus a real Verhoeff check digit. */
 function aadhaar(endingZero = false): string {
@@ -253,7 +261,7 @@ async function main() {
   const units: {
     id: string; orgId: string; propId: string; number: string
     beds: number; baths: number; sqft: number; rent: number
-    status: string; city: (typeof CITIES)[number]; locality: string; address: string
+    status: string; city: City; locality: string; address: string
   }[] = []
 
   const orgPlan = [

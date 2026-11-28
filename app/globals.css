@@ -128,3 +128,28 @@
     @apply font-sans;
   }
 }
+/* ------------------------------------------------------------------ brand
+   Keyhold uses a single deep green accent. Property apps trade on looking
+   trustworthy rather than exciting, so the palette stays neutral and lets
+   status colours (overdue, urgent, verified) carry the only strong hues.   */
+:root {
+  --primary: oklch(0.47 0.106 168);
+  --primary-foreground: oklch(0.985 0.008 160);
+  --ring: oklch(0.47 0.106 168);
+  --radius: 0.65rem;
+  --sidebar-primary: oklch(0.47 0.106 168);
+  --sidebar-ring: oklch(0.47 0.106 168);
+}
+
+.dark {
+  --primary: oklch(0.76 0.123 168);
+  --primary-foreground: oklch(0.21 0.035 168);
+  --ring: oklch(0.76 0.123 168);
+  --sidebar-primary: oklch(0.76 0.123 168);
+  --sidebar-ring: oklch(0.76 0.123 168);
+}
+
+/* Tabular numerals wherever money or counts are compared down a column. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
