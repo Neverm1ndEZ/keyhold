@@ -190,3 +190,19 @@ export async function userOrgs(userId: string) {
     ORDER BY o.name
   `) as { id: string; name: string; slug: string; role: OrgRole }[]
 }
+
+/**
+ * Tenant context, or null when the signed-in user has no tenancy.
+ *
+ * Portal pages use this rather than requireTenant() so a landlord or buyer who
+ * lands on /portal gets an explanation instead of a 500. The isolation
+ * guarantee is unchanged — a TenantCtx is still only ever built from a real
+ * tenant record belonging to the caller.
+ */
+export async function optionalTenant(): Promise<TenantCtx | null> {
+  try {
+    return await requireTenant()
+  } catch {
+    return null
+  }
+}
