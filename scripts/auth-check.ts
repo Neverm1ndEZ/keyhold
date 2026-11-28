@@ -104,6 +104,27 @@ async function main() {
   const publicListings = await get('/listings')
   check('/listings is public', publicListings.status === 200, `got ${publicListings.status}`)
 
+  console.log('\n-- contact gate')
+  const [sample] = (await sql`
+    SELECT l.id, u.email, u.phone
+    FROM listings l JOIN users u ON u.id = l.owner_user_id
+    WHERE l.status = 'published' AND u.phone IS NOT NULL
+    LIMIT 1
+  `) as { id: string; email: string; phone: string }[]
+
+  // Contact details must be omitted server-side for unverified viewers, not
+  // hidden with CSS — otherwise they sit in the page source for anyone curious
+  // enough to open devtools, and the whole verification gate is theatre.
+  const anonHtml = await fetch(`${BASE}/listings/${sample.id}`).then((r) => r.text())
+  check('owner email absent when signed out', !anonHtml.includes(sample.email))
+  check('owner phone absent when signed out', !anonHtml.includes(sample.phone))
+  check('gate is shown instead', anonHtml.includes('Contact details are protected'))
+
+  const verifiedHtml = await fetch(`${BASE}/listings/${sample.id}`, {
+    headers: { cookie: `${SESSION_COOKIE}=${good}` },
+  }).then((r) => r.text())
+  check('owner email present once verified', verifiedHtml.includes(sample.email))
+
   console.log(failed === 0 ? '\nall auth checks passed' : `\n${failed} check(s) failed`)
   process.exit(failed === 0 ? 0 : 1)
 }
