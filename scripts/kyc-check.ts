@@ -112,7 +112,16 @@ async function main() {
   check('verified user sees masked number', /XXXX XXXX \d{4}/.test(vHtml))
   check('verified user can reach step 2', !vHtml.includes('Complete step 1 first'))
 
-  console.log(failed === 0 ? '\nall KYC checks passed' : `\n${failed} check(s) failed`)
+  console.log('')
+  if (failed === 0) {
+    console.log('all KYC checks passed')
+  } else {
+    console.log(failed + ' check(s) failed')
+    console.log(
+      'These assert pristine post-seed demo state; using the app changes it.',
+    )
+    console.log('Run `npm run db:seed` to restore the demo accounts.')
+  }
   process.exit(failed === 0 ? 0 : 1)
 }
 

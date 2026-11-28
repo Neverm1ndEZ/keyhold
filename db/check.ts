@@ -82,7 +82,16 @@ async function main() {
   console.log(`${leak === 0 ? 'ok  ' : 'FAIL'}  units matching their property org  ${leak === 0 ? 'clean' : `${leak} mismatched`}`)
   if (leak !== 0) failures++
 
-  console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`)
+  console.log('')
+  if (failures === 0) {
+    console.log('all checks passed')
+  } else {
+    console.log(failures + ' check(s) failed')
+    console.log(
+      'These assert pristine post-seed demo state; using the app changes it.',
+    )
+    console.log('Run `npm run db:seed` to restore the demo accounts.')
+  }
   process.exit(failures === 0 ? 0 : 1)
 }
 
