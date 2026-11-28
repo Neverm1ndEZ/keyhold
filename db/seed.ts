@@ -36,7 +36,18 @@ const picks = <T>(xs: readonly T[], n: number): T[] => {
   return out
 }
 
-const ymd = (d: Date) => d.toISOString().slice(0, 10)
+/**
+ * Format a `date` column value from LOCAL components.
+ *
+ * `toISOString()` would convert to UTC first, and in IST (UTC+5:30) a date
+ * built at local midnight lands on the previous day — which silently shifted
+ * every due date and every period_month back by one, so November's rent was
+ * filed under 31 October and "billed this month" found nothing.
+ */
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`
 const addMonths = (d: Date, n: number) => {
   const x = new Date(d)
   x.setMonth(x.getMonth() + n)

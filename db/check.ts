@@ -59,6 +59,20 @@ async function main() {
   await expect('seller_verified users', `SELECT count(*) FROM users WHERE trust_level='seller_verified'`, 2)
   await expect('rejected verification', `SELECT count(*) FROM verifications WHERE status='rejected'`, 1)
 
+  console.log('\n-- date handling')
+  // Dates are built from local components and stored as `date`. Serialising via
+  // toISOString() in IST shifts them back a day, which files November's rent
+  // under 31 October and makes "billed this month" silently return zero.
+  await expect('invoice periods all land on the 1st', `SELECT count(*) FROM invoices WHERE extract(day from period_month) = 1`, 1)
+  const offByOne = (await sql.query(
+    `SELECT count(*) FROM invoices WHERE extract(day from period_month) <> 1`,
+  )) as Record<string, unknown>[]
+  const bad = Number(Object.values(offByOne[0])[0])
+  console.log(`${bad === 0 ? 'ok  ' : 'FAIL'}  no invoice period is mid-month       ${bad === 0 ? 'clean' : `${bad} shifted`}`)
+  if (bad !== 0) failures++
+  await expect('current month has invoices', `SELECT count(*) FROM invoices WHERE period_month = date_trunc('month', current_date)::date`, 1)
+  await expect('current month has payments', `SELECT count(*) FROM payments WHERE date_trunc('month', paid_on) = date_trunc('month', current_date)`, 1)
+
   console.log('\n-- integrity')
   await expect('no payment exceeds its invoice', `SELECT count(*) FROM (SELECT i.id FROM invoices i JOIN payments p ON p.invoice_id=i.id GROUP BY i.id, i.amount_due HAVING sum(p.amount) > i.amount_due) x`, 0)
   const crossOrg = (await sql.query(
