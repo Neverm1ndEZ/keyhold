@@ -2,8 +2,10 @@
 
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { AuthError, requireOrg, requireTrust } from '../auth'
 import { sql } from '../db'
+import { executeConversion, findConvertibleEnquiry } from '../repos/bridges'
 
 export type BridgeState = {
   error?: string
@@ -98,4 +100,64 @@ export async function unpublishVacancy(listingId: string): Promise<void> {
   `
   revalidatePath('/properties')
   revalidatePath('/listings')
+}
+
+const convertSchema = z.object({
+  enquiryId: z.string().uuid(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  months: z.coerce.number().int().min(1).max(60).default(11),
+  rentDueDay: z.coerce.number().int().min(1).max(28).default(5),
+})
+
+/**
+ * Bridge two: a verified enquiry becomes a tenancy.
+ *
+ * Creates the tenant, the lease and the first invoice, flips the unit to
+ * occupied, closes the listing and marks the enquiry converted — all in one
+ * statement, so there is no window where a lease exists against a unit still
+ * advertised as available.
+ *
+ * Only works on a listing that came from the portfolio (unit_id is set). An
+ * individual seller's flat has no unit to lease.
+ */
+export async function convertEnquiryToLease(
+  _prev: BridgeState,
+  formData: FormData,
+): Promise<BridgeState> {
+  const ctx = await requireOrg()
+
+  const parsed = convertSchema.safeParse({
+    enquiryId: formData.get('enquiryId'),
+    startDate: formData.get('startDate') || undefined,
+    months: formData.get('months') || undefined,
+    rentDueDay: formData.get('rentDueDay') || undefined,
+  })
+  if (!parsed.success) return { error: 'Check the lease details.' }
+
+  const enquiry = await findConvertibleEnquiry(ctx.orgId, parsed.data.enquiryId)
+
+  if (!enquiry) return { error: 'That enquiry is not on one of your listings.' }
+  if (!enquiry.unit_id) {
+    return { error: 'This listing is not linked to a unit in your portfolio.' }
+  }
+  if (enquiry.enquiry_status === 'converted') {
+    return { error: 'That enquiry has already been converted.' }
+  }
+  if (enquiry.unit_status !== 'vacant') {
+    return { error: 'That unit is no longer vacant.' }
+  }
+
+  const { leaseId } = await executeConversion(ctx.orgId, enquiry, {
+    start: parsed.data.startDate ?? new Date().toISOString().slice(0, 10),
+    months: parsed.data.months,
+    rentDueDay: parsed.data.rentDueDay,
+  })
+
+  revalidatePath('/leases')
+  revalidatePath('/properties')
+  revalidatePath('/dashboard')
+  revalidatePath('/sell/enquiries')
+  revalidatePath('/listings')
+
+  return { leaseId }
 }
