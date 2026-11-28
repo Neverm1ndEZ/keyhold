@@ -11,7 +11,8 @@
     "db:reset": "tsx db/push.ts --reset",
     "db:seed": "tsx db/seed.ts",
     "check": "tsc --noEmit",
-    "db:check": "tsx db/check.ts"
+    "db:check": "tsx db/check.ts",
+    "check:auth": "tsx scripts/auth-check.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
