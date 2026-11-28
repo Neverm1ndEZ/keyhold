@@ -446,7 +446,13 @@ async function main() {
   const listings: { id: string; ownerId: string }[] = []
 
   // (a) Landlord vacancies published to the marketplace — the bridge.
-  for (const unit of units.filter((u) => u.status === 'vacant')) {
+  //
+  // Only some of them. If every vacancy were already listed, the "List it"
+  // button would never render and nobody could actually try the bridge — the
+  // single most interesting thing in the app would be invisible.
+  const vacant = units.filter((u) => u.status === 'vacant')
+  const listedVacancies = vacant.filter((_, i) => i % 3 !== 0)
+  for (const unit of listedVacancies) {
     const id = randomUUID()
     const owner = unit.orgId === orgA.id ? demo.landlord.id : demo.landlordB.id
     listings.push({ id, ownerId: owner })
