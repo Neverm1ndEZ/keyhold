@@ -13,7 +13,8 @@
     "check": "tsc --noEmit",
     "db:check": "tsx db/check.ts",
     "check:auth": "tsx scripts/auth-check.ts",
-    "check:kyc": "tsx scripts/kyc-check.ts"
+    "check:kyc": "tsx scripts/kyc-check.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -35,6 +36,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -42,6 +45,7 @@
     "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "husky": "^9.1.7",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
