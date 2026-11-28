@@ -96,3 +96,18 @@ export function initials(name: string): string {
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('')
 }
+
+/**
+ * Masked document number for display: XXXX XXXX 1234.
+ *
+ * Lives here rather than in lib/verification.ts because that module imports
+ * node:crypto, which cannot be pulled into a client component.
+ */
+export function maskDocument(
+  kind: 'aadhaar' | 'pan' | 'dl' | 'property_papers',
+  last4: string,
+): string {
+  if (kind === 'aadhaar') return `XXXX XXXX ${last4}`
+  if (kind === 'pan') return `XXXXX${last4}`
+  return `XXXX${last4}`
+}
