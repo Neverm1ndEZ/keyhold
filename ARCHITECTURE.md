@@ -574,47 +574,68 @@ headroom.
 
 ---
 
-## 13. Build plan — and the cut line
+## 13. What shipped
 
-**Roughly 10 hours of work against ~17 hours of runway, and you need to sleep.** So it ships
-in priority order with an explicit cut line, rather than three half-finished surfaces at
-09:50. Collapsing to a single Next.js app removed about two hours of deploy and type-sharing
-overhead versus the earlier two-service plan.
+Everything in P0 and P1 of the original plan, plus the two bridges that were
+flagged as the one thing not to cut.
 
-### P0 — the submission is not complete without these
+| Area | State |
+|---|---|
+| Auth, sessions, route protection | Done — 25 automated assertions |
+| Verification (Aadhaar / PAN / DL + papers) | Done — 21 assertions |
+| Public marketplace, search, contact gate | Done |
+| Action center | Done — one query |
+| Properties, units, vacancy publishing | Done |
+| Rent: invoices, aging, part payments | Done |
+| Maintenance: queue, vendors, thread | Done |
+| Leases, tenants, vendors, settings | Done |
+| Seller listings and enquiry inbox | Done |
+| Buyer enquiries and saved | Done |
+| Resident portal | Done |
+| **Bridge 1 — publish a vacancy** | Done |
+| **Bridge 2 — convert an enquiry** | Done — 16 assertions, end to end |
 
-| Phase | Est. | Work |
-|---|---|---|
-| 0 | 0:20 | Repo, scaffold, provision Neon, wire env |
-| 1 | 1:00 | `schema.sql`, indexes, `seed.ts` |
-| 2 | 1:00 | Session auth, signup, orgs, branded `OrgCtx`, role and trust guards |
-| 3 | 0:40 | Verification: Verhoeff, PAN/DL, mock OTP, hashing |
-| 4 | 1:15 | Management repos and actions — lease, invoice, maintenance workflows, action center |
-| 5 | 0:45 | Marketplace repos and actions — search, listings, enquiries |
-| 6 | 1:30 | Shell, auth screens, KYC wizard, public listings and detail |
-| 7 | 1:30 | Action center and manager screens |
-| 8 | 1:00 | Seller and buyer screens |
-| 9 | 0:30 | Deploy, verify live |
+Not built, by the decisions recorded in §5: real payment rails, real KYC
+integration, file uploads, email/SMS, realtime, subscription billing.
 
-### P1 — what makes it impressive rather than merely complete
+### Verification
 
-| | Est. | |
-|---|---|---|
-| 10 | 0:40 | **The two bridges** — publish vacancy, convert enquiry to lease |
-| 11 | 0:45 | Tenant portal |
-| 12 | 0:30 | Viewings, saved listings, org member invites |
-| 13 | 0:45 | Polish pass, README, screenshots |
+```
+npm run db:check        seeded data populates every screen
+npm run check:auth      password, session, route protection, contact gate
+npm run check:kyc       document validation and storage privacy
+npm run check:bridges   both bridges end to end, rolled back after
+npm run check           tsc --noEmit
+```
 
-### P2 — only if we are ahead
+`db:check` asserts the demo has *content*. A dashboard rendering six zeroes is
+a dead demo and that failure is invisible until someone opens the app.
 
-Expenses · document links · activity log · CSV export · occupancy chart.
+### Two bugs the checks caught
 
-**On the cut line.** If something has to go it is P1 phase 11 or 12 — *not* phase 10. The
-bridges are the single most interesting thing in this design and the only part that
-distinguishes it from a marketplace and a CRM sharing a database. A reviewer who clicks
-"publish vacancy" and watches it appear in public search has understood the whole product in
-four seconds.
+**An IST date shift.** Seed dates were built from local components and
+serialised with `toISOString()`. In UTC+5:30 a local-midnight date converts
+back a day, so November rent was filed under 31 October, `billed_this_month`
+matched zero rows, and the collection tile silently read 0%. `db:check` now
+asserts every `period_month` lands on the first.
+
+**Every vacancy was pre-listed.** The seed published all of them, so the
+"List it" button never rendered and the first bridge could not actually be
+tried. A third are now left unlisted.
 
 ---
 
-**Open item:** "Keyhold" is a placeholder name.
+## 14. Known limits
+
+Stated rather than discovered.
+
+- Access tokens only, no refresh rotation, 12-hour expiry.
+- Login throttles at five attempts per fifteen minutes. The lockout message does
+  reveal that an account exists — accepted, because telling someone their own
+  account is locked is worth more than the enumeration it leaks, and the
+  unknown-email path stays constant-time.
+- Listing search is `ILIKE` against a trigram index rather than `tsvector`.
+  Right at this size, wrong at ten times it.
+- `db/push.ts` splits SQL on semicolons, which would break on a dollar-quoted
+  function body. The schema has none; adding one means switching to psql.
+- Role management is owner/manager only, and invites are not wired up.
