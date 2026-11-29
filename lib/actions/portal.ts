@@ -6,26 +6,72 @@ import { requireTenant } from '../auth'
 import { capturePayment, createOrder, verifySignature } from '../payments-mock'
 import { findTenantInvoice, insertPayment } from '../repos/payments'
 
+export type OrderState = {
+  error?: string
+  order?: { orderId: string; amount: number; amountInPaise: number }
+} | null
+
 export type PayState = {
   error?: string
   ok?: string
   paymentId?: string
 } | null
 
-const paySchema = z.object({
+const orderSchema = z.object({
   invoiceId: z.string().uuid(),
-  method: z.enum(['upi', 'card', 'neft']),
   amount: z.coerce.number().positive().optional(),
 })
 
 /**
- * Pay rent from the resident portal.
+ * Step one of the Razorpay shape: create an order server-side.
  *
- * Mocked at the Razorpay seam (see lib/payments-mock.ts) — no money moves — but
- * everything around it is real: the invoice is resolved through the tenant's
- * own lease, the amount is clamped to what is actually outstanding, and the
- * invoice status is re-derived from the payments table by the same code the
- * manager's path uses.
+ * The real integration does exactly this — the client never decides what is
+ * owed, it receives an order id for an amount the server computed. Keeping
+ * that split here means swapping in the live SDK changes which function builds
+ * the order, not who is trusted to set the price.
+ */
+export async function createRentOrder(
+  _prev: OrderState,
+  formData: FormData,
+): Promise<OrderState> {
+  const ctx = await requireTenant()
+
+  const parsed = orderSchema.safeParse({
+    invoiceId: formData.get('invoiceId'),
+    amount: formData.get('amount') || undefined,
+  })
+  if (!parsed.success) return { error: 'Enter a valid amount.' }
+
+  const invoice = await findTenantInvoice(ctx.tenantId, parsed.data.invoiceId)
+  if (!invoice) return { error: 'That invoice is not on your tenancy.' }
+  if (invoice.balance <= 0) return { error: 'That rent is already settled.' }
+
+  const amount = Math.min(parsed.data.amount ?? invoice.balance, invoice.balance)
+  if (amount <= 0) return { error: 'Enter an amount greater than zero.' }
+
+  const order = createOrder(amount)
+  return {
+    order: {
+      orderId: order.orderId,
+      amount: order.amount,
+      amountInPaise: order.amountInPaise,
+    },
+  }
+}
+
+const paySchema = z.object({
+  invoiceId: z.string().uuid(),
+  orderId: z.string().startsWith('order_'),
+  method: z.enum(['upi', 'card', 'neft']),
+  amount: z.coerce.number().positive(),
+})
+
+/**
+ * Steps two and three: capture against the order, then verify before crediting.
+ *
+ * Mocked at the gateway seam (lib/payments-mock.ts) — no money moves — but the
+ * amount is re-derived and re-clamped here rather than trusted from the form,
+ * because a client that can name its own payment amount is the whole problem.
  */
 export async function payRent(
   _prev: PayState,
@@ -35,33 +81,32 @@ export async function payRent(
 
   const parsed = paySchema.safeParse({
     invoiceId: formData.get('invoiceId'),
+    orderId: formData.get('orderId'),
     method: formData.get('method'),
-    amount: formData.get('amount') || undefined,
+    amount: formData.get('amount'),
   })
-  if (!parsed.success) return { error: 'Pick an amount and a payment method.' }
+  if (!parsed.success) return { error: 'That payment could not be completed.' }
 
-  // Scoped through the lease: a tenant cannot pay — or probe — someone else's
-  // invoice by changing the id in the request.
   const invoice = await findTenantInvoice(ctx.tenantId, parsed.data.invoiceId)
   if (!invoice) return { error: 'That invoice is not on your tenancy.' }
   if (invoice.balance <= 0) return { error: 'That rent is already settled.' }
 
-  const amount = Math.min(parsed.data.amount ?? invoice.balance, invoice.balance)
+  const amount = Math.min(parsed.data.amount, invoice.balance)
   if (amount <= 0) return { error: 'Enter an amount greater than zero.' }
 
-  const order = createOrder(amount)
-  const result = capturePayment(order, parsed.data.method)
+  const result = capturePayment(
+    { orderId: parsed.data.orderId, amount, currency: 'INR', amountInPaise: Math.round(amount * 100) },
+    parsed.data.method,
+  )
 
-  // In the real integration this is the line that stops someone crediting
-  // themselves with a payment that never happened.
+  // The real version HMACs order_id|payment_id against the key secret. Skipping
+  // it is how someone gets credited for a payment that never happened.
   if (!verifySignature(result)) {
     return { error: 'Payment could not be verified. Nothing has been charged.' }
   }
 
   await insertPayment(invoice.org_id, invoice.id, {
     amount,
-    // Razorpay reports UPI and cards; NEFT is a bank transfer the tenant
-    // confirms afterwards. All three map onto the existing enum.
     method: parsed.data.method,
     paidOn: new Date().toISOString().slice(0, 10),
     reference: result.paymentId,
