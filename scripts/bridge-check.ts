@@ -44,6 +44,8 @@ async function main() {
 
   const listingId = randomUUID()
   const enquiryId = randomUUID()
+  let leaseId = ''
+  let tenantId = ''
 
   try {
     // --- bridge one: vacancy becomes a listing -----------------------------
@@ -85,11 +87,11 @@ async function main() {
     if (!enquiry) throw new Error('no enquiry')
 
     const start = new Date().toISOString().slice(0, 10)
-    const { leaseId, tenantId } = await executeConversion(org.id, enquiry, {
+    ;({ leaseId, tenantId } = await executeConversion(org.id, enquiry, {
       start,
       months: 11,
       rentDueDay: 5,
-    })
+    }))
 
     const [after] = (await sql`
       SELECT
@@ -123,10 +125,14 @@ async function main() {
     check('second conversion is refused', again?.enquiry_status === 'converted')
   } finally {
     // Roll back only what this script created, by id.
-    await sql`DELETE FROM invoices WHERE lease_id IN (
-      SELECT id FROM leases WHERE unit_id = ${unit.id} AND created_at > now() - interval '5 minutes')`
-    await sql`DELETE FROM leases WHERE unit_id = ${unit.id} AND created_at > now() - interval '5 minutes'`
-    await sql`DELETE FROM tenants WHERE created_at > now() - interval '5 minutes'`
+    //
+    // This previously matched on `created_at > now() - interval '5 minutes'`,
+    // which after a fresh seed matched every seeded tenant — and ON DELETE
+    // CASCADE then took their leases and invoices too. Time windows are not
+    // identity. Delete exactly the ids this run produced, nothing else.
+    await sql`DELETE FROM invoices WHERE lease_id = ${leaseId}`
+    await sql`DELETE FROM leases WHERE id = ${leaseId}`
+    await sql`DELETE FROM tenants WHERE id = ${tenantId}`
     await sql`DELETE FROM enquiry_messages WHERE enquiry_id = ${enquiryId}`
     await sql`DELETE FROM enquiries WHERE id = ${enquiryId}`
     await sql`DELETE FROM listings WHERE id = ${listingId}`
