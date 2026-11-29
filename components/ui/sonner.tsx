@@ -1,15 +1,31 @@
 "use client"
 
-import { useTheme } from "next-themes"
+import { useEffect, useState } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  // Read the class the theme script set, rather than depending on a theme
+  // library for one boolean. Colours below come from our own tokens, which
+  // follow the same class, so this only picks Sonner's internal palette.
+  const [theme, setTheme] = useState<ToasterProps["theme"]>("light")
+  useEffect(() => {
+    const read = () =>
+      setTheme(
+        document.documentElement.classList.contains("dark") ? "dark" : "light",
+      )
+    read()
+    const observer = new MutationObserver(read)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    })
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={theme}
       className="toaster group"
       icons={{
         success: (

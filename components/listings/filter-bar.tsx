@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useState, useTransition } from 'react'
 import { Loader2, Search, X } from 'lucide-react'
-import { SORT_OPTIONS } from '@/lib/repos/listings'
+import { SORT_OPTIONS } from '@/lib/listing-sort'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {

@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless'
 
 /**
@@ -43,7 +45,11 @@ export const sql = new Proxy(
     apply(_target, _thisArg, args: unknown[]) {
       return (connect() as unknown as (...a: unknown[]) => unknown)(...args)
     },
-    get(_target, prop: string) {
+    get(_target, prop) {
+      // Symbol lookups are introspection — `await`, string coercion, devtools.
+      // Connecting for those would open a database handle because something
+      // merely looked at this object.
+      if (typeof prop === 'symbol') return undefined
       return (connect() as unknown as Record<string, unknown>)[prop]
     },
   },

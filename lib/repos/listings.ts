@@ -64,12 +64,7 @@ const SORTS: Record<string, string> = {
   price_desc: 'l.price DESC',
   area_desc: 'l.sqft DESC',
 }
-export const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
-  { value: 'area_desc', label: 'Largest first' },
-]
+export { SORT_OPTIONS } from '../listing-sort'
 
 export type Paged<T> = {
   items: T[]
