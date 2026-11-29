@@ -63,14 +63,27 @@ export async function tenancySummary(
         FROM invoices i
         WHERE i.lease_id = lease.id AND i.status <> 'paid'
       ), 0)::float8 AS balance,
+      -- Keyed off the real balance rather than i.status: a status that has
+      -- drifted would otherwise surface a settled invoice as the next payment.
       (SELECT i.due_date FROM invoices i
-        WHERE i.lease_id = lease.id AND i.status <> 'paid'
+        WHERE i.lease_id = lease.id
+          AND i.amount_due > coalesce((
+            SELECT sum(p2.amount) FROM payments p2 WHERE p2.invoice_id = i.id
+          ), 0)
         ORDER BY i.due_date LIMIT 1) AS next_due_date,
-      (SELECT i.amount_due::float8 FROM invoices i
-        WHERE i.lease_id = lease.id AND i.status <> 'paid'
+      (SELECT (i.amount_due - coalesce((
+          SELECT sum(p2.amount) FROM payments p2 WHERE p2.invoice_id = i.id
+        ), 0))::float8 FROM invoices i
+        WHERE i.lease_id = lease.id
+          AND i.amount_due > coalesce((
+            SELECT sum(p2.amount) FROM payments p2 WHERE p2.invoice_id = i.id
+          ), 0)
         ORDER BY i.due_date LIMIT 1) AS next_due_amount,
       (SELECT i.id FROM invoices i
-        WHERE i.lease_id = lease.id AND i.status <> 'paid'
+        WHERE i.lease_id = lease.id
+          AND i.amount_due > coalesce((
+            SELECT sum(p2.amount) FROM payments p2 WHERE p2.invoice_id = i.id
+          ), 0)
         ORDER BY i.due_date LIMIT 1) AS next_invoice_id,
       (SELECT count(*) FROM maintenance_requests m
         WHERE m.unit_id = lease.unit_id AND m.status <> 'resolved')::int

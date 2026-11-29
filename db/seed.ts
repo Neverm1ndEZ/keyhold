@@ -375,10 +375,21 @@ async function main() {
   }
 
   // A few leases expiring inside 60 days, so the renewal worklist is populated.
+  //
+  // Each gets its OWN tenant. Pointing them all at tenantRows[0] made the demo
+  // tenant look like they rented seven flats, which turned their portal into
+  // nonsense: several invoices for the same month at different rents.
   for (const unit of picks(occupied, 6)) {
+    const n = name()
+    const tenantId = randomUUID()
+    tenantRows.push([
+      tenantId, unit.orgId, null, n.first, n.last,
+      email(n.first, n.last, int(1000, 1999)), phone(),
+      `${pick(FIRST)} ${pick(LAST)} · ${phone()}`,
+    ])
     const start = addMonths(TODAY, -11)
     const end = addDays(TODAY, int(10, 58))
-    leaseRows.push([randomUUID(), unit.orgId, unit.id, tenantRows[0][0], ymd(start), ymd(end), unit.rent, unit.rent * 2, 5, 'active'])
+    leaseRows.push([randomUUID(), unit.orgId, unit.id, tenantId, ymd(start), ymd(end), unit.rent, unit.rent * 2, 5, 'active'])
   }
 
   await insertMany('tenants', ['id', 'org_id', 'user_id', 'first_name', 'last_name', 'email', 'phone', 'emergency_contact'], tenantRows)

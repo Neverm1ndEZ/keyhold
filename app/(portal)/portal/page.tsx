@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { AlertTriangle, CalendarDays, Home, Mail, MapPin, Wrench } from 'lucide-react'
+import { AlertTriangle, Home, Mail, MapPin, Wrench } from 'lucide-react'
 import { optionalTenant } from '@/lib/auth'
 import { tenancySummary } from '@/lib/repos/portal'
 import { area, date, money, monthLabel, relativeDays } from '@/lib/format'
@@ -135,10 +135,7 @@ export default async function PortalHome() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <CalendarDays className="size-3 opacity-0" aria-hidden />
-        {label}
-      </dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="tnum mt-0.5 text-sm font-medium">{value}</dd>
     </div>
   )
