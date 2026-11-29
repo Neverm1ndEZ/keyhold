@@ -5,6 +5,7 @@ import { portalInvoices, tenancySummary } from '@/lib/repos/portal'
 import { date, money, monthLabel } from '@/lib/format'
 import { NoTenancy } from '@/components/no-tenancy'
 import { EmptyState, PageHeader } from '@/components/page-header'
+import { PayRentDialog } from '@/components/pay-rent-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import {
   Table,
@@ -26,22 +27,28 @@ export default async function PortalPaymentsPage() {
     tenancySummary(ctx),
   ])
 
+  const outstanding = invoices.filter((i) => i.balance > 0)
+  const nextDue = outstanding[outstanding.length - 1]
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <PageHeader
         title="Rent"
         subtitle={
           summary && summary.balance > 0
-            ? `${money(summary.balance)} outstanding`
+            ? `${money(summary.balance)} outstanding across ${outstanding.length} ${outstanding.length === 1 ? 'month' : 'months'}`
             : 'Fully paid up'
         }
+        actions={
+          nextDue ? (
+            <PayRentDialog
+              invoiceId={nextDue.id}
+              balance={nextDue.balance}
+              period={monthLabel(nextDue.period_month)}
+            />
+          ) : null
+        }
       />
-
-      <div className="mb-5 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-        Online payment is a demo in this build. Rent is recorded by your manager
-        once it reaches the account — Razorpay would slot in here, with UPI as
-        the default method.
-      </div>
 
       {invoices.length === 0 ? (
         <EmptyState
@@ -51,38 +58,55 @@ export default async function PortalPaymentsPage() {
         />
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Period</TableHead>
-                <TableHead>Due</TableHead>
-                <TableHead className="text-right">Rent</TableHead>
-                <TableHead className="text-right">Paid</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {invoices.map((i) => (
-                <TableRow key={i.id}>
-                  <TableCell className="font-medium">
-                    {monthLabel(i.period_month)}
-                  </TableCell>
-                  <TableCell className="text-sm">{date(i.due_date)}</TableCell>
-                  <TableCell className="tnum text-right text-sm">
-                    {money(i.amount_due)}
-                  </TableCell>
-                  <TableCell className="tnum text-right text-sm">
-                    {i.paid > 0 ? money(i.paid) : '—'}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={i.status} />
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Period</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead className="text-right">Rent</TableHead>
+                  <TableHead className="text-right">Paid</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((i) => (
+                  <TableRow key={i.id}>
+                    <TableCell className="font-medium">
+                      {monthLabel(i.period_month)}
+                    </TableCell>
+                    <TableCell className="text-sm">{date(i.due_date)}</TableCell>
+                    <TableCell className="tnum text-right text-sm">
+                      {money(i.amount_due)}
+                    </TableCell>
+                    <TableCell className="tnum text-right text-sm">
+                      {i.paid > 0 ? money(i.paid) : '—'}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={i.status} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {i.balance > 0 ? (
+                        <PayRentDialog
+                          invoiceId={i.id}
+                          balance={i.balance}
+                          period={monthLabel(i.period_month)}
+                        />
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       )}
+
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        Receipts are recorded against each month. Paying part of a month is
+        fine — the balance carries forward.
+      </p>
     </div>
   )
 }

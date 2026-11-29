@@ -21,6 +21,7 @@ export type TenancySummary = {
   balance: number
   next_due_date: string | null
   next_due_amount: number | null
+  next_invoice_id: string | null
   open_requests: number
   manager_name: string | null
   manager_email: string | null
@@ -68,6 +69,9 @@ export async function tenancySummary(
       (SELECT i.amount_due::float8 FROM invoices i
         WHERE i.lease_id = lease.id AND i.status <> 'paid'
         ORDER BY i.due_date LIMIT 1) AS next_due_amount,
+      (SELECT i.id FROM invoices i
+        WHERE i.lease_id = lease.id AND i.status <> 'paid'
+        ORDER BY i.due_date LIMIT 1) AS next_invoice_id,
       (SELECT count(*) FROM maintenance_requests m
         WHERE m.unit_id = lease.unit_id AND m.status <> 'resolved')::int
         AS open_requests,

@@ -15,7 +15,8 @@
     "check:auth": "tsx scripts/auth-check.ts",
     "check:kyc": "tsx scripts/kyc-check.ts",
     "prepare": "husky",
-    "check:bridges": "tsx scripts/bridge-check.ts"
+    "check:bridges": "tsx scripts/bridge-check.ts",
+    "check:pay": "tsx scripts/pay-check.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

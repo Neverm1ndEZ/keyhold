@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { AlertTriangle, CalendarDays, Home, Mail, MapPin, Wrench } from 'lucide-react'
 import { optionalTenant } from '@/lib/auth'
 import { tenancySummary } from '@/lib/repos/portal'
-import { area, date, money, relativeDays } from '@/lib/format'
+import { area, date, money, monthLabel, relativeDays } from '@/lib/format'
 import { NoTenancy } from '@/components/no-tenancy'
+import { PayRentDialog } from '@/components/pay-rent-dialog'
 import { EmptyState } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -63,9 +64,18 @@ export default async function PortalHome() {
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">You are all paid up.</p>
           )}
-          <Button size="sm" className="mt-3" asChild>
-            <Link href="/portal/payments">View rent</Link>
-          </Button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {t.balance > 0 && t.next_invoice_id ? (
+              <PayRentDialog
+                invoiceId={t.next_invoice_id}
+                balance={t.next_due_amount ?? t.balance}
+                period={t.next_due_date ? monthLabel(t.next_due_date) : 'this month'}
+              />
+            ) : null}
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/portal/payments">View ledger</Link>
+            </Button>
+          </div>
         </div>
 
         <div className="rounded-xl border bg-card p-5">

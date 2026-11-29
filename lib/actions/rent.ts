@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireOrg } from '../auth'
 import { sql } from '../db'
+import { findOrgInvoice, insertPayment } from '../repos/payments'
 
 export type RentState = {
   error?: string
@@ -44,47 +45,22 @@ export async function recordPayment(
   }
   const { invoiceId, amount, method, reference, paidOn } = parsed.data
 
-  const [invoice] = (await sql`
-    SELECT i.id, i.amount_due::float8 AS amount_due,
-           coalesce((SELECT sum(amount) FROM payments WHERE invoice_id = i.id), 0)::float8 AS paid
-    FROM invoices i
-    WHERE i.id = ${invoiceId} AND i.org_id = ${ctx.orgId}
-  `) as { id: string; amount_due: number; paid: number }[]
-
+  const invoice = await findOrgInvoice(ctx.orgId, invoiceId)
   if (!invoice) return { error: 'That invoice is not in this portfolio.' }
 
-  const outstanding = invoice.amount_due - invoice.paid
+  const outstanding = invoice.balance
   if (amount > outstanding + 0.5) {
     return {
       error: `That is more than the ₹${Math.round(outstanding).toLocaleString('en-IN')} still outstanding.`,
     }
   }
 
-  await sql`
-    WITH ins AS (
-      INSERT INTO payments (id, org_id, invoice_id, paid_on, amount, method, reference)
-      VALUES (${randomUUID()}, ${ctx.orgId}, ${invoiceId}, ${paidOn}, ${amount},
-              ${method}::payment_method, ${reference ?? null})
-      RETURNING invoice_id
-    ),
-    totals AS (
-      SELECT i.id, i.amount_due, i.due_date,
-             coalesce(sum(p.amount), 0) AS paid
-      FROM invoices i
-      JOIN ins ON ins.invoice_id = i.id
-      LEFT JOIN payments p ON p.invoice_id = i.id
-      GROUP BY i.id, i.amount_due, i.due_date
-    )
-    UPDATE invoices i
-    SET status = CASE
-      WHEN t.paid >= t.amount_due THEN 'paid'::invoice_status
-      WHEN t.paid > 0 THEN 'partial'::invoice_status
-      WHEN t.due_date < current_date THEN 'overdue'::invoice_status
-      ELSE 'open'::invoice_status
-    END
-    FROM totals t
-    WHERE i.id = t.id
-  `
+  await insertPayment(ctx.orgId, invoiceId, {
+    amount,
+    method,
+    paidOn,
+    reference: reference ?? null,
+  })
 
   revalidatePath('/rent')
   revalidatePath('/dashboard')
